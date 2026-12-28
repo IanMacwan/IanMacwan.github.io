@@ -23,6 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 STYLESHEET = '<link rel="stylesheet" href="css/main.css">'
 SCRIPT = '<script type="module" src="js/main.js"></script>'
 CSP_TAG = re.compile(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?')
+ASSET_LINK = re.compile(r'(<link\b[^>]*\bhref=")/assets/')
 CSS_IMPORT = re.compile(r"@import\s+['\"]([^'\"]+)['\"]\s*;")
 JS_IMPORT = re.compile(r"import\s*\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]\s*;")
 JS_EXPORT_NAMES = re.compile(r"^export\s+(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)", re.M)
@@ -114,6 +115,7 @@ def build_docs(base):
     html = replace_once(html, STYLESHEET, f'<link rel="stylesheet" href="{base}/{css_name}">')
     html = replace_once(html, SCRIPT, f'<script src="{base}/{js_name}" defer></script>')
     html = add_meta(html, "base-path", base)
+    html = ASSET_LINK.sub(lambda m: f"{m[1]}{base}/assets/", html)  # the icon: root-relative, so it needs the base too
 
     pages = ["index.html", "404.html", *(f"{route}/index.html" for route in routes())]
     for page in pages:
@@ -145,6 +147,7 @@ def build_dist():
     html = replace_once(html, SCRIPT, f"<script>\n{inline_images(js_bundle())}\n</script>")
     html = CSP_TAG.sub("", html)  # the policy forbids inline code, which this single-file preview needs
     html = add_meta(html, "url-mode", "hash")
+    html = inline_images(ASSET_LINK.sub(r"\1assets/", html))  # a single file has no folder to link into
     (ROOT / "dist").mkdir(exist_ok=True)
     (ROOT / "dist/garden.html").write_text(html, encoding="utf-8")
     print(f"dist/garden.html  {len(html) // 1024} KB")
